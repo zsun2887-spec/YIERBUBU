@@ -23,12 +23,57 @@ import { drawDrumstickOverlay } from './drumstick';
 import { drawCookieOverlay } from './cookie';
 import { drawColaBrows, drawColaEye, drawColaOverlay } from './cola';
 
+
+// User cutout sprite frames (24 poses) replace the vector body/head only.
+// All behaviour (state machine, procedural arms, keyboard, mouse) stays YIERBUBU's.
+const cutoutUrls = import.meta.glob('./assets/cutouts/bear_*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const cutouts: HTMLImageElement[] = Array.from({ length: 24 }, (_, i) => {
+  const img = new Image();
+  img.src = cutoutUrls[`./assets/cutouts/bear_${String(i + 1).padStart(2, '0')}.png`] ?? '';
+  return img;
+});
+
+let furPattern: CanvasPattern | null | undefined;
+function getFurPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
+  if (furPattern !== undefined) return furPattern ?? '#f1e6d2';
+  const img = cutouts[0];
+  if (!img.complete || !img.naturalWidth) return '#f1e6d2';
+  const tile = document.createElement('canvas');
+  tile.width = 96; tile.height = 96;
+  const tctx = tile.getContext('2d');
+  if (!tctx) { furPattern = null; return '#f1e6d2'; }
+  tctx.drawImage(img, 132, 46, 56, 56, 0, 0, 96, 96);
+  furPattern = ctx.createPattern(tile, 'repeat');
+  furPattern?.setTransform(new DOMMatrix().scale(0.32));
+  return furPattern ?? '#f1e6d2';
+}
+
+let cutoutCurrent = 1;
+let cutoutPrev = 1;
+let cutoutFadeAt = 0;
+function cutoutFrame(deskIdle: BearIdlePose | null | undefined, music: MusicPose | undefined,
+  rub: HeadRubMotion, sweat: SweatMotion | null): number {
+  if (deskIdle) {
+    switch (deskIdle.kind) {
+      case 'phone': return 19;
+      case 'tea': case 'boba': case 'cola': case 'noodle': case 'drumstick': case 'cookie': return 10;
+      case 'whistle': return 23;
+      case 'nosePick': return 9;
+      case 'sleep': return 7;
+    }
+  }
+  if (music && music.amount > 0.05) return 23;
+  if (rub.amount > 0.05) return 17;
+  if (sweat) return 9;
+  return 1;
+}
+
 export { scene };
 
-export const ink = '#48241c';
+export const ink = '#9a7b63';
 // User bear palette: off-white fur (white-dominant), blush explicitly disabled.
 export const bearPalette = {
-  furBase: '#faf3e6', furShadow: '#e8dcc6', nosePink: '#f28bb4',
+  furBase: '#f1e6d2', furShadow: '#e8dcc6', nosePink: '#f28bb4',
   pillowPink: '#f7a8c4', keyHighlight: '#ef5f9b', blush: 'transparent',
 };
 export const colors = {
@@ -803,8 +848,8 @@ function torsoPaths(
   return { edge, fill: torso };
 }
 
-const palmRadius = 11.5;
-const gripRadius = 10.5;
+const palmRadius = 11;
+const gripRadius = 10;
 const crossover = 0.5; // 抬爪越过键盘后沿时切换前后绘制层。
 // 弯曲角用弧度表示。抬起时屈臂，接触键帽或按下鼠标时略微伸直。
 const keyBend = { rest: 0.28, lift: 0.14, press: 0.08, across: 0.06 };
@@ -1226,6 +1271,60 @@ export function drawBearScene(
   const chairShiftX = (phone ? phone.hunch * 1.0 : tea ? tea.mugLift * 0.8 : boba ? boba.cupLift * 0.6 : sleep ? sleep.sleepPose * 2.0 : 0)
     + typingShiftX * 0.9 - towardMouse * lean * 0.58;
   const chairShiftY = phone ? phone.hunch * 2.2 : tea ? tea.mugLift * 1.2 : boba ? boba.cupLift * 0.9 : sleep ? sleep.sleepPose * 2.5 : 0;
+
+  // --- Cutout character: sprite body/head, YIERBUBU arms/keyboard/mouse unchanged ---
+  if (!chair) {
+    const frameNo = cutoutFrame(deskIdle, music, rub, sweat);
+    if (frameNo !== cutoutCurrent) { cutoutPrev = cutoutCurrent; cutoutCurrent = frameNo; cutoutFadeAt = performance.now(); }
+    const fade = Math.min(1, (performance.now() - cutoutFadeAt) / 120);
+    ctx.save();
+    if (!characterOnly && workstationOpacity > 0) clipAboveKeyboard(ctx, torsoOverlap);
+    applyBearStyle(ctx, bodyInScene, character);
+    ctx.fillStyle = '#f1e6d2';
+    ctx.strokeStyle = 'rgba(154,123,99,0.35)';
+    ctx.lineWidth = 1.6;
+    // Arms behind the sprite: roots hidden by body/pillow, forearms emerge at its sides.
+    const armAlpha = pawFree * Math.min(1, Math.max(leftReach, rightReach) * 2.5);
+    if (armAlpha > 0.01) {
+      ctx.fillStyle = getFurPattern(ctx);
+      drawPaws(ctx, left, right, false, shoulderOverlap, undefined, armAlpha, rhythm);
+      drawPaws(ctx, left, right, true, shoulderOverlap, undefined, armAlpha, rhythm);
+    }
+    const drawSprite = (no: number, alpha: number) => {
+      const img = cutouts[no - 1];
+      if (!img.complete || !img.naturalWidth) return;
+      ctx.save(); ctx.globalAlpha *= alpha;
+      ctx.drawImage(img, 12.5, 2, 215, 215);
+      ctx.restore();
+    };
+    if (fade < 1) drawSprite(cutoutPrev, 1 - fade);
+    drawSprite(cutoutCurrent, fade < 1 ? fade : 1);
+    ctx.restore();
+    if (!characterOnly) {
+      drawWorkstation(ctx, workstation, character, workstationOpacity);
+      // Forearm/palm segment over the keyboard and mouse only.
+      if (pawFree > 0.01 && (leftReach > 0.02 || rightReach > 0.02)) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, keyboardBackY(0) - 52);
+        ctx.lineTo(600, keyboardBackY(600) - 52);
+        ctx.lineTo(600, 500); ctx.lineTo(0, 500);
+        ctx.closePath(); ctx.clip();
+        applyBearStyle(ctx, bodyInScene, character);
+        ctx.fillStyle = getFurPattern(ctx);
+        ctx.strokeStyle = 'rgba(154,123,99,0.35)';
+        ctx.lineWidth = 1.6;
+        const armAlpha = pawFree * Math.min(1, Math.max(leftReach, rightReach) * 2.5);
+        drawPaws(ctx, left, right, false, shoulderOverlap, undefined, armAlpha, rhythm);
+        drawPaws(ctx, left, right, true, shoulderOverlap, undefined, armAlpha, rhythm);
+        ctx.restore();
+      }
+    }
+    if (music) drawMusicNotes(ctx, character, music);
+    const hit = new Path2D();
+    hit.ellipse(120, 88, 78, 62, 0, 0, Math.PI * 2);
+    return { path: hit, transform: bodyInScene };
+  }
   const buttons = workstation.mouseButtons;
   const interactive = leftMotion || rightMotion || rub.amount;
   if (!interactive) releaseDeskStrip();

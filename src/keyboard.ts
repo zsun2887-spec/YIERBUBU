@@ -52,8 +52,8 @@ const secondaryHighlight = { released: '#b7dfdf', pressed: '#87cacb' };
 
 const palettes = {
   warm: {
-    ink: '#58342c', frame: '#edc584', deck: '#f7e7da', side: '#e7d7ca',
-    base: { released: '#fffdf6', pressed: '#e0d1c4' },
+    ink: '#58342c', frame: '#f2a9c0', deck: '#ffd9e4', side: '#e7d7ca',
+    base: { released: '#ffe3ec', pressed: '#f28bb4' },
     primary: { released: '#efb1c0', pressed: '#de93a6' },
     secondary: secondaryHighlight,
     accent: { released: '#f2cc9a', pressed: '#e5b57f' },
@@ -535,12 +535,7 @@ function drawKeycap(
   const labelX = x + key.width / 2;
   const labelY = y + pressed + key.height / 2;
   const maxWidth = key.width - 3;
-  if (devicesFacePet) {
-    ctx.save();
-    ctx.translate(labelX, labelY);
-    ctx.rotate(Math.PI);
-    ctx.fillText(key.label, 0, 0.5, maxWidth);
-    ctx.restore();
+  if (false) {
   } else {
     ctx.fillText(key.label, labelX, labelY + 0.5, maxWidth);
   }
