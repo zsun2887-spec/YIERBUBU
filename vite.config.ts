@@ -4,15 +4,13 @@ export default defineConfig({
   build: {
     outDir: 'dist/frontend',
     rollupOptions: {
-      input: ['index.html', 'settings.html', 'pet-menu.html', 'update.html'],
+      input: ['index.html', 'settings.html'],
     },
   },
   server: {
     host: '127.0.0.1',
     port: 1420,
     strictPort: true,
-    watch: {
-      ignored: ['**/src-tauri/**', '**/KuroCat/**', '**/study/**'],
-    },
+    watch: { ignored: ['**/src-tauri/**'] },
   },
 });

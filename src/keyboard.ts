@@ -1,6 +1,9 @@
 import { fillRoundRect, scene } from './drawUtils';
-import { resolveDeviceTheme, type DeviceThemeInput } from './characters/deviceTheme';
-import type { DeviceThemePreset } from './characters/types';
+// Simplified build: single warm pink device theme (was characters/deviceTheme).
+export type DeviceThemePreset = 'warm';
+export type DeviceThemeInput = 'warm';
+const resolveDeviceTheme = (_input: DeviceThemeInput) =>
+  ({ keyboard: 'warm' as const, mouse: 'pink' as const, projectionBeamFromKeycap: true });
 
 type KeyColor = 'base' | 'primary' | 'secondary' | 'accent';
 export type Hand = 'left' | 'right';

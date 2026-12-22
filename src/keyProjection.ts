@@ -1,11 +1,10 @@
 import { easeOutCubic, mix, scene } from './drawUtils';
-import type { DeviceThemeInput } from './characters/deviceTheme';
-import { createKeycapProjection, type KeyboardLayout, type KeyPlacement } from './keyboard';
+import { createKeycapProjection, type DeviceThemeInput, type KeyboardLayout, type KeyPlacement } from './keyboard';
 
 const maxProjections = 6;
 // One spare while other projections are still moving. Never keep a backing
 // bitmap after the last animation, an explicit clear or a window hide.
-type ProjectionOwner = HTMLElement | CanvasKeyProjection[];
+type ProjectionOwner = CanvasKeyProjection[];
 const spare = new WeakMap<ProjectionOwner, HTMLCanvasElement>();
 
 function releaseCanvas(canvas: HTMLCanvasElement | undefined): void {
@@ -24,58 +23,6 @@ function retire(owner: ProjectionOwner, canvas: HTMLCanvasElement, remaining: nu
   if (!remaining) releaseCanvas(takeSpare(owner));
   if (remaining && !spare.has(owner)) spare.set(owner, canvas);
   else releaseCanvas(canvas);
-}
-
-function detach(node: Element): HTMLCanvasElement {
-  const canvas = node.querySelector('canvas')!;
-  canvas.onanimationend = null;
-  node.remove();
-  canvas.remove();
-  return canvas;
-}
-
-export function clearDomKeyProjections(layer: HTMLElement): void {
-  releaseCanvas(takeSpare(layer));
-  for (const canvas of layer.querySelectorAll('canvas')) {
-    canvas.onanimationend = null;
-    releaseCanvas(canvas);
-  }
-  layer.replaceChildren();
-}
-
-export function clearCanvasKeyProjections(projections: CanvasKeyProjection[]): void {
-  releaseCanvas(takeSpare(projections));
-  for (const projection of projections) {
-    releaseCanvas(projection.cap.canvas);
-  }
-  projections.length = 0;
-}
-
-export function showKeyProjection(
-  layer: HTMLElement, key: KeyPlacement, theme: DeviceThemeInput, devicesFacePet: boolean, keyboardLayout: KeyboardLayout,
-): void {
-  const reuse = layer.childElementCount >= maxProjections ? detach(layer.firstElementChild!) : takeSpare(layer);
-  const { canvas, center, width, light } = createKeycapProjection(key, theme, devicesFacePet, keyboardLayout, reuse);
-  const origin = document.createElement('span');
-  origin.className = 'key-projection-origin';
-  origin.style.left = `${center.x / scene.width * 100}%`;
-  origin.style.top = `${center.y / scene.height * 100}%`;
-  origin.style.setProperty('--key-width', String(key.width));
-  origin.style.setProperty('--keycap-width', `${width / scene.width * 100}cqw`);
-  if (key.code === 'Space') origin.style.setProperty('--keycap-scale', '1.35');
-  if (light) {
-    origin.style.setProperty('--beam', light.released);
-    origin.style.setProperty('--beam-shadow', light.pressed);
-  }
-  const beam = document.createElement('span');
-  beam.className = 'key-projection-beam';
-  canvas.className = 'projected-keycap';
-  canvas.onanimationend = () => {
-    detach(origin);
-    retire(layer, canvas, layer.childElementCount);
-  };
-  origin.append(beam, canvas);
-  layer.append(origin);
 }
 
 export interface CanvasKeyProjection {

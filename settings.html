@@ -1,158 +1,34 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>一二和布布 · 设置</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小熊桌宠 · 设置</title>
+    <style>
+      body { font-family: system-ui, "Microsoft YaHei", sans-serif; margin: 0; padding: 20px; color: #412b24; background: #fff8f5; }
+      h1 { font-size: 18px; margin: 0 0 16px; }
+      label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f0ddd2; font-size: 14px; }
+      label small { display: block; color: #9a7b63; margin-top: 2px; }
+      input[type="checkbox"] { width: 18px; height: 18px; accent-color: #ef5f9b; }
+      input[type="range"] { width: 140px; accent-color: #ef5f9b; }
+      #status { color: #9a7b63; font-size: 12px; min-height: 16px; }
+    </style>
   </head>
   <body>
-    <main>
-      <h1>桌宠设置</h1>
-      <form id="settings">
-        <fieldset id="settings-fields" disabled>
-          <section id="update-section" aria-labelledby="update-title">
-            <h2 id="update-title">版本与更新</h2>
-            <div class="switch-row">
-              <span id="app-version">当前版本</span>
-              <button type="button" id="update-check-action">检查更新</button>
-              <span id="update-check-latest" hidden>当前已是最新版本</span>
-            </div>
-            <p id="update-message" role="status" hidden></p>
-            <label class="switch-row update-mode-row">
-              更新方式
-              <select id="update-mode">
-                <option value="manual">手动更新</option>
-                <option value="auto">自动更新</option>
-              </select>
-            </label>
-          </section>
-          <section aria-labelledby="appearance-title">
-            <h2 id="appearance-title">外观</h2>
-            <fieldset class="choice-row">
-              <legend>内置角色</legend>
-              <div class="choices">
-                <label><input type="radio" name="character" value="一二"><span>一二</span></label>
-                <label><input type="radio" name="character" value="布布"><span>布布</span></label>
-              </div>
-            </fieldset>
-            <div class="range-row">
-              <div class="range-heading">
-                <label for="pet-scale">尺寸</label>
-                <output id="scale-value" for="pet-scale" aria-live="off">100%</output>
-              </div>
-              <input type="range" id="pet-scale" name="scale" min="25" max="150" step="1" value="100" aria-valuetext="100%">
-              <div class="range-limits" aria-hidden="true"><span>25%</span><span>150%</span></div>
-            </div>
-            <div class="range-row">
-              <div class="range-heading">
-                <label for="pet-opacity">透明度</label>
-                <output id="opacity-value" for="pet-opacity" aria-live="off">100%</output>
-              </div>
-              <input type="range" id="pet-opacity" name="opacity" min="10" max="100" step="1" value="100" aria-valuetext="100%">
-              <div class="range-limits" aria-hidden="true"><span>10%</span><span>100%</span></div>
-            </div>
-            <div id="appearance-accessories" hidden></div>
-          </section>
-          <section aria-labelledby="window-title">
-            <h2 id="window-title">窗口</h2>
-            <label class="switch-row">始终置顶<input type="checkbox" name="alwaysOnTop"></label>
-            <div id="macos-over-fullscreen" hidden>
-              <label class="switch-row">在全屏应用上方显示（隐藏程序坞图标）<input type="checkbox" name="overFullscreen"></label>
-            </div>
-            <label class="switch-row">鼠标穿透<input type="checkbox" id="click-through"></label>
-            <p class="hint">开启后点击穿透到桌面，不挡操作；可用托盘菜单或此处关回。关闭窗口会最小化到托盘后台运行，托盘菜单可退出。</p>
-            <label class="switch-row">开机自启动<input type="checkbox" id="autostart"></label>
-            <div id="autostart-game-mode-row" class="sub-option" hidden>
-              <label class="switch-row">以游戏模式自启动<input type="checkbox" id="autostart-game-mode"></label>
-            </div>
-            <p id="autostart-status" role="status"></p>
-          </section>
-          <section id="game-mode" aria-labelledby="game-mode-label" hidden>
-            <div class="switch-row">
-              <h2 id="game-mode-label">游戏模式</h2>
-              <button type="button" id="game-mode-action" aria-labelledby="game-mode-label game-mode-action">开启</button>
-              <span id="game-mode-active" hidden>已开启</span>
-            </div>
-            <p id="game-mode-status" role="status"></p>
-          </section>
-          <section aria-labelledby="interaction-title">
-            <h2 id="interaction-title">交互</h2>
-            <label class="switch-row">按键投影<input type="checkbox" name="keyProjection"></label>
-            <div id="power-saving" hidden>
-              <label class="switch-row">省电模式<input type="checkbox" name="powerSaving" aria-describedby="power-saving-hint"></label>
-              <p id="power-saving-hint">降低交互、听歌和待机动画的帧率，保持原有清晰度。</p>
-            </div>
-            <label class="switch-row">
-              键鼠方向
-              <select id="device-direction">
-                <option value="false">正向</option>
-                <option value="true">反向</option>
-              </select>
-            </label>
-            <label class="switch-row">
-              键盘布局
-              <select id="keyboard-layout">
-                <option value="87">87 键</option>
-                <option value="98">98 键</option>
-                <option value="104">104 键</option>
-                <option value="108">108 键</option>
-              </select>
-            </label>
-            <div id="macos-input" hidden>
-              <div class="switch-row">
-                <span>全局键鼠同步</span>
-                <button type="button" id="macos-input-action" aria-describedby="macos-input-status"></button>
-              </div>
-              <p id="macos-input-status" role="status"></p>
-            </div>
-            <p id="linux-input-status" role="status" hidden></p>
-          </section>
-          <section aria-labelledby="rest-reminder-title">
-            <h2 id="rest-reminder-title">休息提醒</h2>
-            <label class="switch-row">开启休息提醒<input type="checkbox" id="rest-reminder-enabled"></label>
-            <fieldset id="rest-reminder-options" disabled>
-              <label class="switch-row">
-                提醒间隔
-                <span class="rest-reminder-minutes">
-                  <input type="number" id="rest-reminder-minutes" min="1" max="65535" step="1" value="30" required aria-label="提醒间隔（分钟）">
-                  分钟
-                </span>
-              </label>
-              <label class="switch-row">
-                触发条件
-                <select id="rest-reminder-condition" aria-describedby="rest-reminder-rule">
-                  <option value="noFishing">未触发摸鱼动作</option>
-                  <option value="interval">到时间就提醒</option>
-                </select>
-              </label>
-            </fieldset>
-            <p id="rest-reminder-rule">转椅摸鱼或偷偷玩手机时，重新计时。</p>
-          </section>
-          <section id="character-packs-panel" aria-labelledby="character-packs-title" hidden>
-            <div class="switch-row pack-toolbar">
-              <h2 id="character-packs-title">外置角色包</h2>
-              <div class="pack-toolbar-actions">
-                <button type="button" id="switch-builtin-action" hidden>切回内置</button>
-                <button type="button" id="import-pack-action">导入 .ybpack</button>
-              </div>
-            </div>
-            <p id="pack-status" role="status" aria-live="polite" hidden></p>
-            <ul id="character-pack-list" class="pack-list" aria-label="已安装的角色包"></ul>
-          </section>
-        </fieldset>
-        <p role="status" id="settings-status" hidden></p>
-      </form>
-      <dialog id="game-mode-dialog" aria-labelledby="game-mode-title" aria-describedby="game-mode-description">
-        <form method="dialog">
-          <h2 id="game-mode-title">是否重启 YIERBUBU 进入游戏模式？</h2>
-          <p id="game-mode-description">重启后，YIERBUBU 将以管理员身份运行。</p>
-          <div class="dialog-actions">
-            <button value="cancel" autofocus>取消</button>
-            <button value="restart">重启</button>
-          </div>
-        </form>
-      </dialog>
-    </main>
+    <h1>小熊桌宠设置</h1>
+    <label>
+      <span>鼠标穿透<small>开启后点击穿过小熊到桌面，托盘菜单可关回</small></span>
+      <input id="click-through" type="checkbox" />
+    </label>
+    <label>
+      <span>开机自启<small>登录 Windows 后自动启动，后台托盘运行</small></span>
+      <input id="autostart" type="checkbox" />
+    </label>
+    <label>
+      <span>大小<small>也可以在小熊上滚轮缩放</small></span>
+      <input id="scale" type="range" min="0.6" max="1.6" step="0.05" value="1" />
+    </label>
+    <p id="status"></p>
     <script type="module" src="/src/settings.ts"></script>
   </body>
 </html>
