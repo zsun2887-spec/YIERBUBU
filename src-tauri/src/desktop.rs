@@ -620,6 +620,7 @@ pub struct PetSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     selection_fallback_reason: Option<String>,
     input_enabled: bool,
+    click_through: bool,
     autostart: bool,
     #[cfg(windows)]
     autostart_game_mode: bool,
@@ -668,6 +669,7 @@ pub fn get_pet_settings(app: AppHandle, desktop: State<'_, Desktop>) -> PetSetti
         selection_version,
         selection_fallback_reason,
         input_enabled: desktop.input_enabled(),
+        click_through: desktop.click_through.load(Ordering::Relaxed),
         #[cfg(windows)]
         autostart: autostart_state.enabled,
         #[cfg(not(windows))]
@@ -690,6 +692,12 @@ pub fn get_pet_settings(app: AppHandle, desktop: State<'_, Desktop>) -> PetSetti
             .map(|input| input.status())
             .unwrap_or(crate::pet_input::linux::InputStatus::Unavailable),
     }
+}
+
+#[tauri::command]
+pub fn set_click_through(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    run_menu_action(&app, if enabled { MenuAction::EnablePassThrough } else { MenuAction::DisablePassThrough })?;
+    Ok(enabled)
 }
 
 #[tauri::command]

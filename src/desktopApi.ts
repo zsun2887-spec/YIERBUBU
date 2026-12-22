@@ -110,6 +110,7 @@ export interface PetSettings {
   selectionVersion?: number;
   selectionFallbackReason?: string;
   inputEnabled: boolean;
+  clickThrough?: boolean;
   autostart: boolean;
   autostartGameMode?: boolean;
   passThroughCursor?: PassThroughCursor | null;

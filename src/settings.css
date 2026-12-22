@@ -241,6 +241,7 @@ h2 {
 }
 
 #power-saving-hint,
+.hint,
 #rest-reminder-rule {
   margin: 0 0 8px;
   color: #725347;

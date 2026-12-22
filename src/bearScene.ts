@@ -33,26 +33,21 @@ const cutouts: HTMLImageElement[] = Array.from({ length: 24 }, (_, i) => {
   return img;
 });
 
-let furPattern: CanvasPattern | null | undefined;
-function getFurPattern(ctx: CanvasRenderingContext2D): CanvasPattern | string {
-  if (furPattern !== undefined) return furPattern ?? '#f1e6d2';
-  const img = cutouts[0];
-  if (!img.complete || !img.naturalWidth) return '#f1e6d2';
-  const tile = document.createElement('canvas');
-  tile.width = 96; tile.height = 96;
-  const tctx = tile.getContext('2d');
-  if (!tctx) { furPattern = null; return '#f1e6d2'; }
-  tctx.drawImage(img, 132, 46, 56, 56, 0, 0, 96, 96);
-  furPattern = ctx.createPattern(tile, 'repeat');
-  furPattern?.setTransform(new DOMMatrix().scale(0.32));
-  return furPattern ?? '#f1e6d2';
-}
 
 let cutoutCurrent = 1;
 let cutoutPrev = 1;
 let cutoutFadeAt = 0;
+let cutoutLastActiveAt = performance.now();
+let cutoutRandomFrame = 0;
+let cutoutRandomUntil = 0;
+let cutoutNextRandomAt = performance.now() + 9000;
+const cutoutRandomPool = [5, 10, 19, 23, 24, 15, 14, 4, 17, 18, 16];
+// Mascot behaviour: the plush just poses behind the keyboard. Keyboard/mouse
+// feedback itself comes from the workstation layer; no arms reach for devices.
 function cutoutFrame(deskIdle: BearIdlePose | null | undefined, music: MusicPose | undefined,
-  rub: HeadRubMotion, sweat: SweatMotion | null): number {
+  rub: HeadRubMotion, sweat: SweatMotion | null, typing: boolean, mousing: boolean): number {
+  const now = performance.now();
+  if (typing || mousing || rub.amount > 0.05) cutoutLastActiveAt = now;
   if (deskIdle) {
     switch (deskIdle.kind) {
       case 'phone': return 19;
@@ -63,9 +58,20 @@ function cutoutFrame(deskIdle: BearIdlePose | null | undefined, music: MusicPose
     }
   }
   if (music && music.amount > 0.05) return 23;
-  if (rub.amount > 0.05) return 17;
+  if (rub.amount > 0.05) return 5; // clicked/petted: blink-wave
   if (sweat) return 9;
-  return 1;
+  if (mousing) return 6; // side view looking toward the mouse
+  if (typing) return Math.floor(now / 450) % 2 ? 2 : 1; // nod along while typing
+  if (now - cutoutLastActiveAt > 180000) return 7; // long idle: sleep
+  if (now < cutoutRandomUntil) return cutoutRandomFrame;
+  if (now >= cutoutNextRandomAt && now - cutoutLastActiveAt > 8000) {
+    cutoutRandomFrame = cutoutRandomPool[Math.floor(Math.random() * cutoutRandomPool.length)];
+    cutoutRandomUntil = now + 3500;
+    cutoutNextRandomAt = now + 14000 + Math.random() * 8000;
+    return cutoutRandomFrame;
+  }
+  // Idle: mostly hugging the pillow, brief head tilt now and then.
+  return now % 7000 > 5800 ? 2 : 1;
 }
 
 export { scene };
@@ -1272,54 +1278,35 @@ export function drawBearScene(
     + typingShiftX * 0.9 - towardMouse * lean * 0.58;
   const chairShiftY = phone ? phone.hunch * 2.2 : tea ? tea.mugLift * 1.2 : boba ? boba.cupLift * 0.9 : sleep ? sleep.sleepPose * 2.5 : 0;
 
-  // --- Cutout character: sprite body/head, YIERBUBU arms/keyboard/mouse unchanged ---
+  // --- Cutout mascot: plush poses behind the keyboard, no reaching arms.
+  // Keyboard/mouse feedback is drawn by the workstation layer alone. ---
   if (!chair) {
-    const frameNo = cutoutFrame(deskIdle, music, rub, sweat);
+    const mousing = mouseReach > 0.02 || !!(workstation.mouseButtons?.left || workstation.mouseButtons?.right);
+    const typing = !mousing && (leftReach > 0.02 || rightReach > 0.02);
+    const frameNo = cutoutFrame(deskIdle, music, rub, sweat, typing, mousing);
     if (frameNo !== cutoutCurrent) { cutoutPrev = cutoutCurrent; cutoutCurrent = frameNo; cutoutFadeAt = performance.now(); }
-    const fade = Math.min(1, (performance.now() - cutoutFadeAt) / 120);
+    const now = performance.now();
+    const fade = Math.min(1, (now - cutoutFadeAt) / 150);
     ctx.save();
     if (!characterOnly && workstationOpacity > 0) clipAboveKeyboard(ctx, torsoOverlap);
     applyBearStyle(ctx, bodyInScene, character);
-    ctx.fillStyle = '#f1e6d2';
-    ctx.strokeStyle = 'rgba(154,123,99,0.35)';
-    ctx.lineWidth = 1.6;
-    // Arms behind the sprite: roots hidden by body/pillow, forearms emerge at its sides.
-    const armAlpha = pawFree * Math.min(1, Math.max(leftReach, rightReach) * 2.5);
-    if (armAlpha > 0.01) {
-      ctx.fillStyle = getFurPattern(ctx);
-      drawPaws(ctx, left, right, false, shoulderOverlap, undefined, armAlpha, rhythm);
-      drawPaws(ctx, left, right, true, shoulderOverlap, undefined, armAlpha, rhythm);
-    }
+    // Gentle breathing/sway around the bottom anchor so poses never jump.
+    const breath = 1 + Math.sin(now / 1400) * 0.008;
+    const sway = Math.sin(now / 2100) * 0.012 + (typing ? Math.sin(now / 160) * 0.01 : 0);
+    ctx.translate(120, 217); ctx.rotate(sway); ctx.scale(1, breath); ctx.translate(-120, -217);
+    const flip = frameNo === 6 && mouse.x < 120; // side pose faces the mouse side
     const drawSprite = (no: number, alpha: number) => {
       const img = cutouts[no - 1];
       if (!img.complete || !img.naturalWidth) return;
       ctx.save(); ctx.globalAlpha *= alpha;
+      if (flip && no === 6) { ctx.translate(240, 0); ctx.scale(-1, 1); }
       ctx.drawImage(img, 12.5, 2, 215, 215);
       ctx.restore();
     };
     if (fade < 1) drawSprite(cutoutPrev, 1 - fade);
     drawSprite(cutoutCurrent, fade < 1 ? fade : 1);
     ctx.restore();
-    if (!characterOnly) {
-      drawWorkstation(ctx, workstation, character, workstationOpacity);
-      // Forearm/palm segment over the keyboard and mouse only.
-      if (pawFree > 0.01 && (leftReach > 0.02 || rightReach > 0.02)) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(0, keyboardBackY(0) - 52);
-        ctx.lineTo(600, keyboardBackY(600) - 52);
-        ctx.lineTo(600, 500); ctx.lineTo(0, 500);
-        ctx.closePath(); ctx.clip();
-        applyBearStyle(ctx, bodyInScene, character);
-        ctx.fillStyle = getFurPattern(ctx);
-        ctx.strokeStyle = 'rgba(154,123,99,0.35)';
-        ctx.lineWidth = 1.6;
-        const armAlpha = pawFree * Math.min(1, Math.max(leftReach, rightReach) * 2.5);
-        drawPaws(ctx, left, right, false, shoulderOverlap, undefined, armAlpha, rhythm);
-        drawPaws(ctx, left, right, true, shoulderOverlap, undefined, armAlpha, rhythm);
-        ctx.restore();
-      }
-    }
+    if (!characterOnly) drawWorkstation(ctx, workstation, character, workstationOpacity);
     if (music) drawMusicNotes(ctx, character, music);
     const hit = new Path2D();
     hit.ellipse(120, 88, 78, 62, 0, 0, Math.PI * 2);

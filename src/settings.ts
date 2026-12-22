@@ -50,6 +50,7 @@ const keyboardLayout = document.querySelector<HTMLSelectElement>('#keyboard-layo
 const powerSaving = document.querySelector<HTMLDivElement>('#power-saving')!;
 const powerSavingInput = powerSaving.querySelector<HTMLInputElement>('input')!;
 const autostartInput = document.querySelector<HTMLInputElement>('#autostart')!;
+const clickThroughInput = document.querySelector<HTMLInputElement>('#click-through')!;
 const autostartGameModeRow = document.querySelector<HTMLDivElement>('#autostart-game-mode-row')!;
 const autostartGameModeInput = document.querySelector<HTMLInputElement>('#autostart-game-mode')!;
 const autostartStatus = document.querySelector<HTMLParagraphElement>('#autostart-status')!;
@@ -599,6 +600,7 @@ async function loadSettings(): Promise<void> {
       selectionVersion,
       selectionFallbackReason,
       autostart,
+      clickThrough,
       autostartGameMode: autostartGameModeEnabled,
       gameMode: gameModeEnabled,
       macosInput,
@@ -612,6 +614,7 @@ async function loadSettings(): Promise<void> {
     displayPreferences(preferences, overFullscreen);
     syncBuiltinRadios();
     displayAutostart(autostart, autostartGameModeEnabled);
+    clickThroughInput.checked = clickThrough === true;
     displayMacosInput(macosInput);
     gameMode.hidden = gameModeEnabled === undefined;
     gameModeAction.hidden = gameModeEnabled === true;
@@ -750,6 +753,12 @@ async function updateAutostart(enabled: boolean, gameModeRequested: boolean): Pr
   }
 }
 
+clickThroughInput.addEventListener('change', () => {
+  if (!tauri) { clickThroughInput.checked = !clickThroughInput.checked; return; }
+  void tauri.core.invoke<boolean>('set_click_through', { enabled: clickThroughInput.checked })
+    .then((enabled) => { clickThroughInput.checked = enabled; })
+    .catch(() => { clickThroughInput.checked = !clickThroughInput.checked; });
+});
 autostartInput.addEventListener('change', () => {
   void updateAutostart(autostartInput.checked, false);
 });

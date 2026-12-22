@@ -91,6 +91,7 @@ fn main() {
             desktop::uninstall_character_pack,
             desktop::load_character_pack,
             desktop::set_autostart,
+            desktop::set_click_through,
             desktop::open_pet_settings,
             desktop::open_pet_menu,
             desktop::start_pet_dragging,
@@ -144,7 +145,11 @@ fn main() {
                     tauri::WindowEvent::Moved(position) => {
                         desktop::remember_position(window.app_handle(), *position);
                     }
-                    tauri::WindowEvent::CloseRequested { .. } => window.app_handle().exit(0),
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        // Background run: closing hides to tray instead of quitting.
+                        api.prevent_close();
+                        let _ = desktop::run_menu_action(window.app_handle(), desktop::MenuAction::Hide);
+                    }
                     _ => {}
                 }
             }
