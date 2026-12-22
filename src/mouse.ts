@@ -168,6 +168,23 @@ export function addMouseClickEffect(
   });
 }
 
+// Click squash spring: press flattens the mouse, release rebounds past 1.
+const mouseSquash = { x: 0, v: 0, prev: 0, lastAt: 0 };
+function stepMouseSquash(press: number): number {
+  const now = performance.now();
+  const dt = Math.min(0.05, Math.max(0.001, (now - (mouseSquash.lastAt || now)) / 1000));
+  mouseSquash.lastAt = now;
+  if (press > 0.45 && mouseSquash.prev <= 0.45) mouseSquash.v += 3.4;
+  mouseSquash.prev = press;
+  const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    mouseSquash.v += (210 * (press * 0.55 - mouseSquash.x) - 11 * mouseSquash.v) * h;
+    mouseSquash.x += mouseSquash.v * h;
+  }
+  return clamp(mouseSquash.x, -0.10, 0.16);
+}
+
 export function drawMouse(
   ctx: CanvasRenderingContext2D,
   position: MousePosition,
@@ -175,9 +192,11 @@ export function drawMouse(
   devicesFacePet: boolean,
   pressed: MouseButtonDepths = emptyMouseButtonDepths,
 ): void {
+  const squash = stepMouseSquash(Math.max(pressed.left, pressed.right, pressed.middle));
   ctx.save();
   ctx.translate(position.x, position.y);
   ctx.rotate(mouseAngle(devicesFacePet));
+  ctx.scale(1 + squash * 0.55, 1 - squash);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.strokeStyle = ink;

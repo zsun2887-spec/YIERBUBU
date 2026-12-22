@@ -156,7 +156,9 @@ export function drawCanvasKeyProjections(
 
   for (const { key, cap, startedAt } of projections) {
     const progress = Math.max(0, (now - startedAt) / duration);
-    const movement = easeOutCubic(progress);
+    // Elastic overshoot: cap pops past its rest height, settles with a wobble.
+    const movement = easeOutCubic(progress)
+      + Math.sin(Math.min(progress / 0.74, 1) * Math.PI * 2.2) * 0.10 * (1 - progress);
     const scale = mix(1, key.code === 'Space' ? 1.35 : 1.8, movement);
     const width = cap.width * scale;
     const height = width * cap.canvas.height / cap.canvas.width;

@@ -70,8 +70,97 @@ function cutoutFrame(deskIdle: BearIdlePose | null | undefined, music: MusicPose
     cutoutNextRandomAt = now + 14000 + Math.random() * 8000;
     return cutoutRandomFrame;
   }
-  // Idle: mostly hugging the pillow, brief head tilt now and then.
+  // Idle: mostly hugging the pillow, brief head tilt now and then, plus a
+  // quick blink-wave every few seconds so she never looks frozen.
+  if (now % 4300 > 4140) return 5;
   return now % 7000 > 5800 ? 2 : 1;
+}
+
+// --- Lively spring layer (v3): squash & stretch, lean, bob, pop-in. -------
+// All motion is transform-only on the cutout sprite; behaviour is unchanged.
+interface Spring { x: number; v: number }
+const spring = (x = 0): Spring => ({ x, v: 0 });
+function stepSpring(s: Spring, target: number, stiffness: number, damping: number, dt: number): void {
+  // Semi-implicit Euler with substeps: stable at 60fps, underdamped = bounce.
+  const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    s.v += (stiffness * (target - s.x) - damping * s.v) * h;
+    s.x += s.v * h;
+  }
+}
+const lively = {
+  squash: spring(),      // + = compressed, - = stretched
+  lean: spring(),        // radians, toward mouse / typing sway
+  bob: spring(),         // px vertical hop (negative = up)
+  pop: spring(1),        // uniform scale for action pop-in
+  mouseX: spring(-1),    // lagging pink mouse position (scene coords)
+  mouseY: spring(-1),
+  lastAt: performance.now(),
+  prevKeysDown: 0,
+  prevButton: 0,
+  prevRub: 0,
+  prevMouse: { x: 0, y: 0 },
+  mouseVelX: 0,
+  lastKeyImpulseAt: 0,
+  nodSide: 1,
+};
+interface LivelyInput {
+  typing: boolean; mousing: boolean; sleeping: boolean; randomAction: boolean;
+  keysDown: number; buttonDepth: number; rubAmount: number;
+  mouse: MousePosition; frameChanged: boolean;
+}
+function updateLively(input: LivelyInput, now: number): void {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lively.lastAt) / 1000));
+  lively.lastAt = now;
+  // Key press: little nod-bounce per key, alternating tilt, follows rhythm.
+  if (input.keysDown > lively.prevKeysDown && now - lively.lastKeyImpulseAt > 55) {
+    lively.lastKeyImpulseAt = now;
+    lively.nodSide *= -1;
+    lively.squash.v += 1.9;
+    lively.bob.v -= 26;
+    lively.lean.v += lively.nodSide * 0.55;
+  }
+  lively.prevKeysDown = input.keysDown;
+  // Mouse click: squash + tiny hop.
+  if (input.buttonDepth > 0.45 && lively.prevButton <= 0.45) {
+    lively.squash.v += 2.4;
+    lively.bob.v -= 34;
+  }
+  lively.prevButton = input.buttonDepth;
+  // Petted/clicked bear: bigger squash rebound.
+  if (input.rubAmount > 0.25 && lively.prevRub <= 0.25) {
+    lively.squash.v += 3.2;
+    lively.bob.v -= 46;
+    lively.pop.v += 1.1;
+  }
+  lively.prevRub = input.rubAmount;
+  // Action pop-in: overshoot scale on frame change (bigger for random poses).
+  if (input.frameChanged) {
+    lively.pop.x = input.randomAction ? 0.90 : 0.965;
+    lively.pop.v = input.randomAction ? 2.6 : 1.2;
+    if (input.randomAction) lively.bob.v -= 30;
+  }
+  // Mouse velocity drives lean; spring overshoot makes her wobble to a stop.
+  const rawVelX = dt > 0 ? (input.mouse.x - lively.prevMouse.x) / dt : 0;
+  lively.prevMouse = { x: input.mouse.x, y: input.mouse.y };
+  lively.mouseVelX += (rawVelX - lively.mouseVelX) * Math.min(1, dt * 14);
+  const leanTarget = input.mousing
+    ? clamp(lively.mouseVelX * 0.00016, -0.10, 0.10) - 0.035
+    : input.typing ? Math.sin(now / 300) * 0.018 : 0;
+  stepSpring(lively.lean, leanTarget, 62, 7.5, dt);
+  stepSpring(lively.squash, 0, 190, 9.5, dt);
+  stepSpring(lively.bob, 0, 170, 10, dt);
+  stepSpring(lively.pop, 1, 150, 10.5, dt);
+  // Pink mouse trails the real one with a soft elastic lag.
+  if (lively.mouseX.x < 0) { lively.mouseX.x = input.mouse.x; lively.mouseY.x = input.mouse.y; }
+  stepSpring(lively.mouseX, input.mouse.x, 120, 15, dt);
+  stepSpring(lively.mouseY, input.mouse.y, 120, 15, dt);
+  // Keep amplitudes cute, never twitchy.
+  lively.squash.x = clamp(lively.squash.x, -0.085, 0.11);
+  lively.lean.x = clamp(lively.lean.x, -0.16, 0.16);
+  lively.bob.x = clamp(lively.bob.x, -9, 6);
+  lively.pop.x = clamp(lively.pop.x, 0.86, 1.10);
 }
 
 export { scene };
@@ -1284,16 +1373,35 @@ export function drawBearScene(
     const mousing = mouseReach > 0.02 || !!(workstation.mouseButtons?.left || workstation.mouseButtons?.right);
     const typing = !mousing && (leftReach > 0.02 || rightReach > 0.02);
     const frameNo = cutoutFrame(deskIdle, music, rub, sweat, typing, mousing);
-    if (frameNo !== cutoutCurrent) { cutoutPrev = cutoutCurrent; cutoutCurrent = frameNo; cutoutFadeAt = performance.now(); }
+    const frameChanged = frameNo !== cutoutCurrent;
+    if (frameChanged) { cutoutPrev = cutoutCurrent; cutoutCurrent = frameNo; cutoutFadeAt = performance.now(); }
     const now = performance.now();
     const fade = Math.min(1, (now - cutoutFadeAt) / 150);
+    const sleeping = frameNo === 7;
+    const randomAction = frameNo === cutoutRandomFrame && now < cutoutRandomUntil;
+    let keysDown = 0;
+    for (const depth of workstation.pressDepths.values()) if (depth > 0.3) keysDown++;
+    updateLively({
+      typing, mousing, sleeping, randomAction, keysDown, frameChanged,
+      buttonDepth: Math.max(workstation.mouseButtons?.left ?? 0, workstation.mouseButtons?.right ?? 0),
+      rubAmount: rub.amount, mouse,
+    }, now);
     ctx.save();
     if (!characterOnly && workstationOpacity > 0) clipAboveKeyboard(ctx, torsoOverlap);
     applyBearStyle(ctx, bodyInScene, character);
-    // Gentle breathing/sway around the bottom anchor so poses never jump.
-    const breath = 1 + Math.sin(now / 1400) * 0.008;
-    const sway = Math.sin(now / 2100) * 0.012 + (typing ? Math.sin(now / 160) * 0.01 : 0);
-    ctx.translate(120, 217); ctx.rotate(sway); ctx.scale(1, breath); ctx.translate(-120, -217);
+    // Lively transform around the bottom anchor: breathing, sway, spring
+    // squash & stretch, lean with overshoot, hop bob and action pop-in.
+    const breathAmp = sleeping ? 0.020 : 0.014;
+    const breathRate = sleeping ? 2600 : 1250;
+    const breath = 1 + Math.sin(now / breathRate) * breathAmp;
+    const sway = sleeping ? Math.sin(now / 3400) * 0.008
+      : Math.sin(now / 1750) * 0.020 + Math.sin(now / 2900 + 1.3) * 0.010;
+    const floatY = randomAction ? Math.sin(now / 420) * 1.6 : 0;
+    const squash = lively.squash.x;
+    ctx.translate(120, 217 + lively.bob.x + floatY);
+    ctx.rotate(sway + lively.lean.x);
+    ctx.scale(lively.pop.x * (1 + squash * 0.55), lively.pop.x * breath * (1 - squash));
+    ctx.translate(-120, -217);
     const flip = frameNo === 6 && mouse.x < 120; // side pose faces the mouse side
     const drawSprite = (no: number, alpha: number) => {
       const img = cutouts[no - 1];
@@ -1305,8 +1413,25 @@ export function drawBearScene(
     };
     if (fade < 1) drawSprite(cutoutPrev, 1 - fade);
     drawSprite(cutoutCurrent, fade < 1 ? fade : 1);
+    if (sleeping) {
+      // Drifting z's rising beside her head, staggered and fading.
+      ctx.save();
+      ctx.fillStyle = '#8b7fd4';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 3; i++) {
+        const t = ((now / 2400) + i / 3) % 1;
+        ctx.globalAlpha = Math.sin(t * Math.PI) * 0.85;
+        ctx.font = `bold ${11 + t * 13}px sans-serif`;
+        ctx.fillText('z', 182 + Math.sin(t * 5 + i) * 5 + t * 14, 58 - t * 44);
+      }
+      ctx.restore();
+    }
     ctx.restore();
-    if (!characterOnly) drawWorkstation(ctx, workstation, character, workstationOpacity);
+    if (!characterOnly) {
+      // Pink mouse follows with elastic lag instead of snapping 1:1.
+      const lagMouse = lively.mouseX.x >= 0 ? { x: lively.mouseX.x, y: lively.mouseY.x } : mouse;
+      drawWorkstation(ctx, { ...workstation, mouse: lagMouse }, character, workstationOpacity);
+    }
     if (music) drawMusicNotes(ctx, character, music);
     const hit = new Path2D();
     hit.ellipse(120, 88, 78, 62, 0, 0, Math.PI * 2);

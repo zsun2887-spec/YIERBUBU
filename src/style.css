@@ -289,10 +289,11 @@ h1 {
 }
 
 @keyframes key-projection-cap {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.92, 1.06); }
   17% { opacity: .87; }
-  54% { opacity: .68; transform: translate(-50%, calc(-50% - var(--key-rise))) scale(var(--keycap-scale)); }
-  73% { opacity: .63; }
+  40% { transform: translate(-50%, calc(-50% - var(--key-rise) * 1.14)) scale(calc(var(--keycap-scale) * 1.07), calc(var(--keycap-scale) * .94)); }
+  58% { opacity: .68; transform: translate(-50%, calc(-50% - var(--key-rise) * .93)) scale(calc(var(--keycap-scale) * .97), calc(var(--keycap-scale) * 1.04)); }
+  74% { opacity: .63; transform: translate(-50%, calc(-50% - var(--key-rise) * 1.03)) scale(var(--keycap-scale)); }
   100% { opacity: 0; transform: translate(-50%, calc(-50% - var(--key-rise) - 6px)) scale(var(--keycap-scale)); }
 }
 
