@@ -1,7 +1,8 @@
 // Mascot bear: user cutout poses behind the keyboard + spring lively layer.
 // Layout identical to cutouts v2 (user-approved): bearToScene transform,
 // sprite rect (12.5,2,215,215) in bear coords, keyboard back-edge clip.
-// No reaching arms; keyboard/mouse feedback is drawn by the workstation layer.
+// Paw sync layer (paws.ts) draws separate fluffy paws over keyboard/mouse;
+// frame 1 is the split body layer (pillow hug, side arms erased).
 import { clamp, clipAboveKeyboard } from './drawUtils';
 import { keyboardCenterX } from './keyboard';
 import type { MousePosition } from './mouse';
@@ -9,6 +10,10 @@ import type { MousePosition } from './mouse';
 const cutoutUrls = import.meta.glob('./assets/cutouts/bear_*.png', {
   eager: true, query: '?url', import: 'default',
 }) as Record<string, string>;
+import bodyUrl from './assets/paws/body.png?url';
+let bodyImage = (() => { const img = new Image(); img.src = bodyUrl; return img; })();
+export function setBodyImage(img: HTMLImageElement): void { bodyImage = img; }
+
 const cutouts: HTMLImageElement[] = Array.from({ length: 24 }, (_, i) => {
   const img = new Image();
   img.src = cutoutUrls[`./assets/cutouts/bear_${String(i + 1).padStart(2, '0')}.png`] ?? '';
@@ -74,8 +79,7 @@ const randomPool = [5, 10, 19, 23, 24, 15, 14, 4, 17, 18, 16];
 function pickFrame(input: BearInput, now: number): number {
   if (input.typing || input.mousing || input.petAmount > 0.05) state.lastActiveAt = now;
   if (input.petAmount > 0.05) return 5; // clicked: blink-wave
-  if (input.mousing) return 6; // side view looking toward the mouse
-  if (input.typing) return Math.floor(now / 450) % 2 ? 2 : 1; // nod along
+  if (input.mousing || input.typing) return 1; // body layer; paws do the work, lean/bob nod along
   if (now - state.lastActiveAt > 180000) return 7; // long idle: sleep
   if (now < state.randomUntil) return state.randomFrame;
   if (now >= state.nextRandomAt && now - state.lastActiveAt > 8000) {
@@ -149,7 +153,9 @@ export function forceFrame(frame: number, now: number): void {
   state.randomUntil = now + 60000;
 }
 
-export function drawBear(ctx: CanvasRenderingContext2D, input: BearInput, now: number): void {
+export const pawActiveFor = (frame: number): boolean => frame === 1 || frame === 2;
+
+export function drawBear(ctx: CanvasRenderingContext2D, input: BearInput, now: number): number {
   const frameNo = pickFrame(input, now);
   const frameChanged = frameNo !== state.current;
   if (frameChanged) {
@@ -178,7 +184,7 @@ export function drawBear(ctx: CanvasRenderingContext2D, input: BearInput, now: n
   ctx.translate(-120, -217);
   const flip = frameNo === 6 && input.mouse.x < 120;
   const drawSprite = (no: number, alpha: number) => {
-    const img = cutouts[no - 1];
+    const img = no === 1 ? bodyImage : cutouts[no - 1];
     if (!img || !(img.naturalWidth || (img as unknown as { width?: number }).width)) return;
     ctx.save();
     ctx.globalAlpha *= alpha;
@@ -201,4 +207,5 @@ export function drawBear(ctx: CanvasRenderingContext2D, input: BearInput, now: n
     ctx.restore();
   }
   ctx.restore();
+  return frameNo;
 }

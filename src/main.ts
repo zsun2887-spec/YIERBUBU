@@ -3,7 +3,7 @@
 // No character switching, no idle mini-games, no accessories.
 import './style.css';
 import { scene } from './drawUtils';
-import { keyForCode, type KeyPlacement } from './keyboard';
+import { keyForCode, keyPosition, type KeyPlacement } from './keyboard';
 import {
   addMouseClickEffect, emptyMouseButtonDepths, mouseHomeFor,
   type MouseButton, type MouseClickEffect,
@@ -38,6 +38,8 @@ const buttonHeld: Record<MouseButton, boolean> = { left: false, right: false, mi
 const projections: CanvasKeyProjection[] = [];
 const clickEffects: MouseClickEffect[] = [];
 let lastKeyAt = 0;
+const lastKeyByHand: Partial<Record<'left' | 'right', { key: KeyPlacement; at: number }>> = {};
+let lastAnyKey: { key: KeyPlacement; at: number } | undefined;
 let lastMouseAt = 0;
 let petUntil = 0;
 let scale = 1;
@@ -52,6 +54,9 @@ function onKey(code: string, down: boolean): void {
       addCanvasKeyProjection(projections, key, 'warm', DEVICES_FACE_PET, LAYOUT);
     }
     lastKeyAt = now;
+    const hand = keyPosition(key, DEVICES_FACE_PET).hand;
+    lastKeyByHand[hand] = { key, at: now };
+    lastAnyKey = { key, at: now };
   } else {
     held.delete(key);
   }
@@ -176,6 +181,18 @@ function frame(now: number): void {
       buttonDepth: Math.max(buttons.left, buttons.right),
       petAmount: now < petUntil ? 1 : 0,
       mouse,
+    },
+    paws: {
+      mousing,
+      lastMouseAt,
+      mouse,
+      mouseButtons: buttons,
+      buttonDepth: Math.max(buttons.left, buttons.right),
+      lastKeyByHand: {
+        left: lastKeyByHand.left && { ...lastKeyByHand.left, depth: depths.get(lastKeyByHand.left.key) ?? 0 },
+        right: lastKeyByHand.right && { ...lastKeyByHand.right, depth: depths.get(lastKeyByHand.right.key) ?? 0 },
+      },
+      lastAnyKey: lastAnyKey && { ...lastAnyKey, depth: depths.get(lastAnyKey.key) ?? 0 },
     },
   }, now);
   requestAnimationFrame(frame);
