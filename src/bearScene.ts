@@ -26,9 +26,14 @@ import { drawColaBrows, drawColaEye, drawColaOverlay } from './cola';
 export { scene };
 
 export const ink = '#48241c';
+// User bear palette: off-white fur (white-dominant), blush explicitly disabled.
+export const bearPalette = {
+  furBase: '#faf3e6', furShadow: '#e8dcc6', nosePink: '#f28bb4',
+  pillowPink: '#f7a8c4', keyHighlight: '#ef5f9b', blush: 'transparent',
+};
 export const colors = {
-  一二: { fur: '#fffefd', blush: '#ffc2bb' },
-  布布: { fur: '#e4ad92', blush: '#feca8c' },
+  一二: { fur: bearPalette.furBase, blush: bearPalette.furBase },
+  布布: { fur: bearPalette.furBase, blush: bearPalette.furBase },
 };
 export type Character = keyof typeof colors;
 export const outlineWidth = 3.6;
@@ -569,10 +574,11 @@ function drawHead(
     const rightTilt = turnedHead?.bubuEars?.rightTilt ?? (centered ? 0.32 : nearEarTilt) + eatEarTilt;
     drawBubuEar(ctx, rightEar.x, rightTilt, rightEar.y);
   } else if (turnedHead?.yierEars) {
-    ctx.fillStyle = ink;
+    ctx.fillStyle = colors[character].fur;
     ctx.fill(turnedHead.yierEars.ears);
+    ctx.stroke(turnedHead.yierEars.ears);
   } else {
-    ctx.fillStyle = ink;
+    ctx.fillStyle = colors[character].fur;
     oval(ctx, leftEar.x, leftEar.y, centered ? 15.6 : 15.2, 15.8, -0.32 - eatEarTilt);
     if (centered) oval(ctx, rightEar.x, rightEar.y, 15.6, 15.8, 0.32 + eatEarTilt);
   }
@@ -642,7 +648,7 @@ function drawHead(
     ctx.stroke(outline);
   }
 
-  ctx.fillStyle = ink;
+  ctx.fillStyle = colors[character].fur;
   if (turnedHead?.yierEars) {
     const { frontClip, frontEar } = turnedHead.yierEars;
     if (frontClip && frontEar) {
@@ -713,6 +719,8 @@ function drawHead(
     } else if (tea) {
       drawTeaMouth(ctx, tea.mouthMode, tea.mouthBlend, smile);
     } else if ((!boba || boba.mouthLatch < 0.5) && (!cola || cola.mouthLatch < 0.45) && (!eatPose || eatPose.mouthLatch < 0.45)) {
+      ctx.save();ctx.fillStyle=bearPalette.nosePink;
+      ctx.beginPath();ctx.ellipse(111,106,5.2,3.6,0,0,Math.PI*2);ctx.fill();ctx.restore();
       ctx.stroke(smile);
     }
     ctx.restore();
@@ -1321,7 +1329,7 @@ export function drawBearScene(
       : tea ? Math.min(0, tea.headDy) * 0.65
       : boba ? Math.min(0, boba.headDy) * 0.55 : 0;
     ctx.translate(rub.x * 0.065 + torsoDx, -neckLift + Math.min(0, rub.y * 0.075) + torsoDy + idleCollarLift);
-    ctx.fill(collar);
+    /* collar removed for user bear */
     ctx.restore();
   }
   if (chair && seatBlend > 0 && chair.scoop < 0.44) {
@@ -1354,6 +1362,23 @@ export function drawBearScene(
 
   ctx.save();
   applyBearStyle(ctx, bodyInScene, character);
+  // Heart pillow: held while idle, tucked away while typing/mousing (no arm clipping).
+  const pillowVis = 1 - Math.max(leftReach, rightReach);
+  if (pillowVis > 0.05 && !deskIdle && seatBlend < 1) {
+    ctx.save();ctx.globalAlpha *= pillowVis;
+    ctx.translate(120,178);ctx.scale(1,1);
+    ctx.fillStyle = bearPalette.pillowPink;ctx.strokeStyle = ink;ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0,16);
+    ctx.bezierCurveTo(-26,-2,-20,-24,-7,-24);
+    ctx.bezierCurveTo(-2,-24,0,-20,0,-16);
+    ctx.bezierCurveTo(0,-20,2,-24,7,-24);
+    ctx.bezierCurveTo(20,-24,26,-2,0,16);
+    ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle = '#fff5f8';
+    ctx.beginPath();ctx.ellipse(-7,-12,4,2.6,-0.6,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
   if (seatBlend < 1 && pawFree > 0.01) {
     drawPaws(ctx, left, right, true, shoulderOverlap, character === '布布' ? bodyPaths : undefined,
       (1 - seatBlend) * pawFree, rhythm);
