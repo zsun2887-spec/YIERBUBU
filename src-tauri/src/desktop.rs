@@ -90,8 +90,8 @@ fn apply_click_through(app: &AppHandle, enabled: bool) {
     if let Some(window) = main_window(app) {
         let _ = window.set_ignore_cursor_events(enabled);
     }
-    let desktop = app.state::<Desktop>();
-    if let Some(item) = desktop.click_through_item.lock().unwrap().as_ref() {
+    let item = app.state::<Desktop>().click_through_item.lock().unwrap().clone();
+    if let Some(item) = item {
         let _ = item.set_checked(enabled);
     }
 }
