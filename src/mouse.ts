@@ -174,7 +174,7 @@ function stepMouseSquash(press: number): number {
   const now = performance.now();
   const dt = Math.min(0.05, Math.max(0.001, (now - (mouseSquash.lastAt || now)) / 1000));
   mouseSquash.lastAt = now;
-  if (press > 0.45 && mouseSquash.prev <= 0.45) mouseSquash.v += 3.4;
+  if (press > 0.45 && mouseSquash.prev <= 0.45) mouseSquash.v += 2.2;
   mouseSquash.prev = press;
   const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
   const h = dt / steps;
@@ -182,7 +182,7 @@ function stepMouseSquash(press: number): number {
     mouseSquash.v += (210 * (press * 0.55 - mouseSquash.x) - 11 * mouseSquash.v) * h;
     mouseSquash.x += mouseSquash.v * h;
   }
-  return clamp(mouseSquash.x, -0.10, 0.16);
+  return clamp(mouseSquash.x, -0.07, 0.11);
 }
 
 export function drawMouse(

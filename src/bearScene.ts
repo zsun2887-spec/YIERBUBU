@@ -117,36 +117,36 @@ function updateLively(input: LivelyInput, now: number): void {
   if (input.keysDown > lively.prevKeysDown && now - lively.lastKeyImpulseAt > 55) {
     lively.lastKeyImpulseAt = now;
     lively.nodSide *= -1;
-    lively.squash.v += 1.9;
-    lively.bob.v -= 26;
-    lively.lean.v += lively.nodSide * 0.55;
+    lively.squash.v += 1.2;
+    lively.bob.v -= 16;
+    lively.lean.v += lively.nodSide * 0.34;
   }
   lively.prevKeysDown = input.keysDown;
   // Mouse click: squash + tiny hop.
   if (input.buttonDepth > 0.45 && lively.prevButton <= 0.45) {
-    lively.squash.v += 2.4;
-    lively.bob.v -= 34;
+    lively.squash.v += 1.6;
+    lively.bob.v -= 22;
   }
   lively.prevButton = input.buttonDepth;
   // Petted/clicked bear: bigger squash rebound.
   if (input.rubAmount > 0.25 && lively.prevRub <= 0.25) {
-    lively.squash.v += 3.2;
-    lively.bob.v -= 46;
-    lively.pop.v += 1.1;
+    lively.squash.v += 2.2;
+    lively.bob.v -= 30;
+    lively.pop.v += 0.7;
   }
   lively.prevRub = input.rubAmount;
   // Action pop-in: overshoot scale on frame change (bigger for random poses).
   if (input.frameChanged) {
-    lively.pop.x = input.randomAction ? 0.90 : 0.965;
-    lively.pop.v = input.randomAction ? 2.6 : 1.2;
-    if (input.randomAction) lively.bob.v -= 30;
+    lively.pop.x = input.randomAction ? 0.94 : 0.98;
+    lively.pop.v = input.randomAction ? 1.6 : 0.8;
+    if (input.randomAction) lively.bob.v -= 18;
   }
   // Mouse velocity drives lean; spring overshoot makes her wobble to a stop.
   const rawVelX = dt > 0 ? (input.mouse.x - lively.prevMouse.x) / dt : 0;
   lively.prevMouse = { x: input.mouse.x, y: input.mouse.y };
   lively.mouseVelX += (rawVelX - lively.mouseVelX) * Math.min(1, dt * 14);
   const leanTarget = input.mousing
-    ? clamp(lively.mouseVelX * 0.00016, -0.10, 0.10) - 0.035
+    ? clamp(lively.mouseVelX * 0.00011, -0.07, 0.07) - 0.025
     : input.typing ? Math.sin(now / 300) * 0.018 : 0;
   stepSpring(lively.lean, leanTarget, 62, 7.5, dt);
   stepSpring(lively.squash, 0, 190, 9.5, dt);
@@ -157,10 +157,10 @@ function updateLively(input: LivelyInput, now: number): void {
   stepSpring(lively.mouseX, input.mouse.x, 120, 15, dt);
   stepSpring(lively.mouseY, input.mouse.y, 120, 15, dt);
   // Keep amplitudes cute, never twitchy.
-  lively.squash.x = clamp(lively.squash.x, -0.085, 0.11);
-  lively.lean.x = clamp(lively.lean.x, -0.16, 0.16);
-  lively.bob.x = clamp(lively.bob.x, -9, 6);
-  lively.pop.x = clamp(lively.pop.x, 0.86, 1.10);
+  lively.squash.x = clamp(lively.squash.x, -0.055, 0.075);
+  lively.lean.x = clamp(lively.lean.x, -0.11, 0.11);
+  lively.bob.x = clamp(lively.bob.x, -6, 4);
+  lively.pop.x = clamp(lively.pop.x, 0.92, 1.06);
 }
 
 export { scene };
@@ -1391,11 +1391,11 @@ export function drawBearScene(
     applyBearStyle(ctx, bodyInScene, character);
     // Lively transform around the bottom anchor: breathing, sway, spring
     // squash & stretch, lean with overshoot, hop bob and action pop-in.
-    const breathAmp = sleeping ? 0.020 : 0.014;
+    const breathAmp = sleeping ? 0.014 : 0.010;
     const breathRate = sleeping ? 2600 : 1250;
     const breath = 1 + Math.sin(now / breathRate) * breathAmp;
-    const sway = sleeping ? Math.sin(now / 3400) * 0.008
-      : Math.sin(now / 1750) * 0.020 + Math.sin(now / 2900 + 1.3) * 0.010;
+    const sway = sleeping ? Math.sin(now / 3400) * 0.006
+      : Math.sin(now / 1750) * 0.013 + Math.sin(now / 2900 + 1.3) * 0.007;
     const floatY = randomAction ? Math.sin(now / 420) * 1.6 : 0;
     const squash = lively.squash.x;
     ctx.translate(120, 217 + lively.bob.x + floatY);
